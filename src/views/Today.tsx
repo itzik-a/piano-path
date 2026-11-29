@@ -6,6 +6,8 @@ import { IconChevron } from "../components/Icons";
 import { ArpForms } from "../components/ArpForms";
 import { ChordView } from "../components/ChordView";
 import { PieceProgress } from "../components/PieceProgress";
+import { LessonCard } from "../components/Lesson";
+import { planFor } from "../data/lessons";
 import { KEYS, chordItem, pretty } from "../data/curriculum";
 import { keyScales } from "../lib/arpeggios";
 import { Fingering } from "../components/Fingering";
@@ -48,8 +50,10 @@ export function Today() {
               </button>
               {open && (
                 <div className="block-more" id={`block-${b.id}`}>
-                  {b.piece && <PieceProgress id={b.piece} title={b.ttl} showBars />}
-                  <p className="block-detail">{b.det}</p>
+                  {b.piece && <PieceProgress id={b.piece} title={b.ttl} showBars={!b.lesson} />}
+                  {b.lesson
+                    ? <LessonCard plan={planFor(b.piece)!} lesson={planFor(b.piece)!.lessons.find((l) => l.id === b.lesson)!} />
+                    : <p className="block-detail">{b.det}</p>}
                   {/* One key today: the block's tick is the key's tick, so its content sits right here */}
                   {one && <KeyContent rot={b.rot!} k={one} />}
                   {b.rot && b.keys && !one && <KeyRows state={state} block={b} />}

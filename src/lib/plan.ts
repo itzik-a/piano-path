@@ -1,6 +1,8 @@
 /* Builds today's practice plan from the current stage and technique status. */
 import { CHORD_ITEMS, KEYS, PIECE_STEPS, STAGES, maintained, pretty, type Stage } from "../data/curriculum";
 import { todayStr, type AppState, type Rot } from "../state/store";
+import { planFor } from "../data/lessons";
+import { currentLesson } from "./lessons";
 
 export interface Block {
   id: string;
@@ -12,6 +14,10 @@ export interface Block {
   keys?: string[];
   /** for the new-piece block: the repertoire item id */
   piece?: string;
+  /** new-piece block: the current lesson's id, when the piece has a lesson plan */
+  lesson?: string;
+  /** added to the block's line in the log */
+  note?: string;
 }
 
 export function stageProgress(state: AppState, st: Stage) {
@@ -73,6 +79,11 @@ export function todaysPlan(state: AppState) {
 
   const keepList = maintained(state.checks);
   const keep = keepList[day % keepList.length]; // round-robin through every piece you play
+  // a piece with a lesson plan brings its own Keep up tips, a different one each time it comes round
+  const keepTips = planFor(keep.id)?.keep;
+  const keepDet = keepTips?.length ? keepTips[Math.floor(day / keepList.length) % keepTips.length] : keep.d;
+  const plan = planFor(rep[0]?.id);
+  const lesson = plan && currentLesson(state, plan);
   const all: Block[] = [
     {
       id: "warm", cat: "Scales", rot: "scale", keys: scaleKeys.map((o) => o.k),
@@ -100,11 +111,13 @@ export function todaysPlan(state: AppState) {
       id: "piece", cat: "New piece",
       ttl: rep[0] ? rep[0].t : "Stage repertoire complete",
       piece: rep[0]?.id,
-      det: rep[0]
+      lesson: lesson?.id,
+      note: lesson?.t,
+      det: lesson ? lesson.goal : rep[0]
         ? [PIECE_STEPS[state.pieces[rep[0].id]?.step ?? 0].d, rep[0].d].filter(Boolean).join(" ")
         : "Pick a section of 4–8 bars, hands separately, then together.",
     },
-    { id: "keep", cat: "Keep up", ttl: keep.t, det: keep.d },
+    { id: "keep", cat: "Keep up", ttl: keep.t, det: keepDet },
   ];
   const blocks = all.filter((b) => !HIDDEN_BLOCKS.has(b.id));
   return { st, blocks };

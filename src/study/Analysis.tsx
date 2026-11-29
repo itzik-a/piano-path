@@ -5,7 +5,8 @@ import { MAINTAIN, STAGES, imslp } from "../data/curriculum";
 import { IconExternal, IconPlus, IconTrash } from "../components/Icons";
 import { usePref } from "../lib/prefs";
 import { useAppState, type AnalysisRow } from "../state/store";
-import { addAnalysisRow, deleteAnalysisRow, restoreAnalysisRow, setAnalysisRow } from "../state/actions";
+import { addAnalysisRow, addAnalysisRows, deleteAnalysisRow, restoreAnalysisRow, setAnalysisRow } from "../state/actions";
+import { planFor } from "../data/lessons";
 
 interface Piece { id: string; t: string; q?: string; group: string }
 const PIECES: Piece[] = [
@@ -56,6 +57,12 @@ export function Analysis() {
           onDelete={() => { deleteAnalysisRow(id, r.id); setUndo({ row: r, at: i, piece: id }); }} />
       ))}
 
+      {!rows.length && planFor(id) && (
+        <button type="button" className="btn add-row"
+          onClick={() => addAnalysisRows(id, planFor(id)!.sections.map(({ bars, name, key, harm, note }) => ({ bars, key, harm, note: `${name}. ${note}` })))}>
+          Start from the lesson plan&apos;s {planFor(id)!.sections.length} sections
+        </button>
+      )}
       <button type="button" className="btn primary add-row" onClick={() => setFocus(addAnalysisRow(id))}>
         <IconPlus width={18} height={18} /> {rows.length ? "Add a section" : "Start the analysis"}
       </button>

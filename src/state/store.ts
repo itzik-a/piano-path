@@ -76,6 +76,8 @@ export interface AppState {
   study: StudyState;
   /** harmonic analysis per piece: repertoire item id, or "keep:<title>" for Keep up pieces outside the stages */
   analysis: Record<string, AnalysisRow[]>;
+  /** passed piece lessons (src/data/lessons.ts): lesson id → date passed, "YYYY-MM-DD" */
+  lessons: Record<string, string>;
   updatedAt: number;
 }
 
@@ -90,7 +92,7 @@ export function defaults(): AppState {
     arps[o.k] = i < 6 ? "solid" : "none";
     scales[o.k] = { maj: 95, nat: 95, harm: 0, mel: 0 };
   });
-  return { v: 1, settings: { minutes: 45, stage: 1 }, arps, scales, checks: {}, fingerings: {}, pieces: {}, log: [], logDeleted: [], today: null, rot: { n: { scale: {}, arp: {}, chord: {} }, day: null }, study: { miss: {}, days: {} }, analysis: {}, updatedAt: 0 };
+  return { v: 1, settings: { minutes: 45, stage: 1 }, arps, scales, checks: {}, fingerings: {}, pieces: {}, log: [], logDeleted: [], today: null, rot: { n: { scale: {}, arp: {}, chord: {} }, day: null }, study: { miss: {}, days: {} }, analysis: {}, lessons: {}, updatedAt: 0 };
 }
 
 /* Chords used to rotate by key ("C" = C major and A minor together); now major and minor are separate
@@ -126,6 +128,7 @@ export function normalize(s: unknown): AppState {
     } : d.rot,
     study: { miss: x.study?.miss || {}, days: x.study?.days || {} },
     analysis: x.analysis || {},
+    lessons: x.lessons || {},
     updatedAt: x.updatedAt || 0,
   };
 }

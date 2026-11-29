@@ -148,11 +148,11 @@ export const MAINTAIN: { t: string; d: string }[] = [
 const KEEP_TIP = "Play it through once, then fix one spot.";
 
 /** The Keep up rotation: MAINTAIN plus every checked repertoire item, in path order. */
-export const maintained = (checks: Record<string, boolean>) => [
+export const maintained = (checks: Record<string, boolean>): { t: string; d: string; id?: string }[] => [
   ...MAINTAIN,
   ...STAGES.flatMap((st) => st.items)
     .filter((i) => i.c === "R" && checks[i.id])
-    .map((i) => ({ t: i.keep ?? i.t, d: KEEP_TIP })),
+    .map((i) => ({ t: i.keep ?? i.t, d: KEEP_TIP, id: i.id })),
 ];
 
 /** Learning steps for a repertoire piece. Reaching the last one marks the piece done. */

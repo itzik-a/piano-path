@@ -7,10 +7,19 @@ import { stageProgress } from "../lib/plan";
 import { usePref } from "../lib/prefs";
 import { Bar, Check } from "../components/ui";
 import { IconChevron, IconExternal } from "../components/Icons";
+import { LESSON_PLANS, planFor } from "../data/lessons";
+import { passedCount } from "../lib/lessons";
+import { PieceLessons } from "./PieceLessons";
 
 const ORDER: Category[] = ["T", "E", "R", "H"];
 
-export function Path({ go }: { go: (v: string) => void }) {
+export function Path({ go, sub }: { go: (v: string) => void; sub: string }) {
+  const lessonPlan = planFor(sub);
+  if (lessonPlan) return <PieceLessons plan={lessonPlan} />;
+  return <Stages go={go} />;
+}
+
+function Stages({ go }: { go: (v: string) => void }) {
   const state = useAppState();
   const cur = state.settings.stage;
   const keep = maintained(state.checks);
@@ -69,6 +78,9 @@ export function Path({ go }: { go: (v: string) => void }) {
                                 <div className="item-title">{i.t}</div>
                                 {i.d && <p className="item-detail">{i.d}</p>}
                                 {i.c === "R" && <PieceProgress id={i.id} title={i.t} />}
+                                {LESSON_PLANS[i.id] && (
+                                  <a className="link" href={`#path/${i.id}`}>Lessons: {passedCount(state, LESSON_PLANS[i.id])} of {LESSON_PLANS[i.id].lessons.length} passed ›</a>
+                                )}
                                 {STUDY_LINKS[i.id] && (
                                   <a className="link" href={`#study/${STUDY_LINKS[i.id].drill}`}>Practise in Study: {STUDY_LINKS[i.id].label} ›</a>
                                 )}

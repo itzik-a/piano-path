@@ -715,3 +715,32 @@ code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--
 .theme-seg { justify-self: start; }
 .theme-block { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
 .theme-block h3 { font-size: 1rem; font-weight: 650; }
+
+/* ---------- Piece lessons (Today's New piece block, and #path/<piece>) ---------- */
+.lesson { display: grid; gap: 8px; margin-top: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.lesson-title { font-weight: 600; line-height: 1.3; }
+.lesson-body { display: grid; gap: 8px; }
+.lesson-goal { font-size: .9rem; }
+.lesson-how { display: grid; gap: 6px; font-size: .9rem; line-height: 1.45; counter-reset: how; }
+.lesson-how li { position: relative; padding-left: 24px; counter-increment: how; }
+.lesson-how li::before {
+  content: counter(how); position: absolute; left: 0; top: .15em; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font-size: .7rem; font-weight: 700; background: var(--accent-soft); color: var(--accent);
+}
+.lesson-meta { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: .86rem; }
+.lesson-meta dt { color: var(--muted); font-weight: 600; }
+.lesson-meta dd { margin: 0; }
+.lesson-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.lesson-actions .btn { min-height: 40px; }
+.lesson-toggle {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px;
+  padding: 8px 0 0; margin-top: -8px; border: 0; background: none; text-align: left;
+}
+.lesson-toggle:disabled { cursor: default; opacity: 1; }
+.lesson-toggle .chev { flex: none; color: var(--muted); transition: transform .2s; margin-top: 2px; }
+.lesson-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.lesson-item .lesson-body { margin-top: 8px; }
+.lesson-item.current .item-title { color: var(--accent); }
+.lesson-item .tag { padding: 1px 8px; font-size: .72rem; }
+.sec-bars { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 650; margin-right: 4px; }
+.sec-harm { color: var(--ink); }

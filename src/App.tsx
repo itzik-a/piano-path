@@ -54,7 +54,7 @@ export function App() {
 
       <main className="wrap main" key={view + "/" + sub}>
         {view === "today" && <Today />}
-        {view === "path" && <Path go={go} />}
+        {view === "path" && <Path go={go} sub={sub} />}
         {view === "technique" && <Technique />}
         {view === "study" && <Study sub={sub} />}
         {view === "log" && <Log />}

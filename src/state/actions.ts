@@ -1,5 +1,7 @@
 import { KEYS, LAST_STEP, chordItem, pretty } from "../data/curriculum";
 import { todaysPlan } from "../lib/plan";
+import { planFor } from "../data/lessons";
+import { currentLesson, pieceStep } from "../lib/lessons";
 import { ROTS, update, todayStr, type AnalysisRow, type AppState, type ArpStatus, type Rot, type ScaleForm } from "./store";
 
 export const setStage = (n: number) => update((s) => { s.settings.stage = n; });
@@ -48,11 +50,34 @@ export function deleteLog(ts: number) {
 
 /** Set a piece's learning step; the last step marks it done, going back un-marks it. */
 export function setPieceStep(id: string, step: number) {
+  update((s) => applyStep(s, id, step));
+}
+
+function applyStep(s: AppState, id: string, step: number) {
+  step = Math.max(0, Math.min(LAST_STEP, step));
+  s.pieces[id] = { ...s.pieces[id], step };
+  if (step === LAST_STEP) s.checks[id] = true;
+  else delete s.checks[id];
+}
+
+/** Pass a lesson of a piece's plan, or take the pass back. Passing moves the piece on to the step of the next lesson
+    (the last lesson reaches the final step, which finishes the piece). Taking a pass back leaves the step alone,
+    except that a finished piece goes back to that lesson's step, so it returns to Today. */
+export function setLessonDone(piece: string, lessonId: string, done: boolean) {
+  const plan = planFor(piece);
+  const lesson = plan?.lessons.find((l) => l.id === lessonId);
+  if (!plan || !lesson) return;
   update((s) => {
-    step = Math.max(0, Math.min(LAST_STEP, step));
-    s.pieces[id] = { ...s.pieces[id], step };
-    if (step === LAST_STEP) s.checks[id] = true;
-    else delete s.checks[id];
+    const step = pieceStep(s, piece);
+    if (done) {
+      s.lessons[lessonId] = todayStr();
+      const next = currentLesson(s, plan);
+      const to = next ? Math.max(step, next.phase) : LAST_STEP;
+      if (to !== step) applyStep(s, piece, to);
+    } else {
+      delete s.lessons[lessonId];
+      if (step === LAST_STEP) applyStep(s, piece, lesson.phase);
+    }
   });
 }
 
@@ -111,7 +136,7 @@ function autoLog(s: AppState) {
       parts.push(`${b.cat}: ${names.join(", ")}`);
     } else if (done[b.id]) {
       n += 1;
-      parts.push(`${b.cat}: ${b.ttl}`);
+      parts.push(`${b.cat}: ${b.ttl}${b.note ? ` (${b.note})` : ""}`);
     }
   }
   let ts = Date.parse(d + "T00:00:00Z");
@@ -163,6 +188,15 @@ export function deleteAnalysisRow(piece: string, id: number) {
   update((s) => {
     s.analysis[piece] = (s.analysis[piece] || []).filter((x) => x.id !== id);
     if (!s.analysis[piece].length) delete s.analysis[piece];
+  });
+}
+
+/** Start a piece's analysis from its lesson plan's sections (only when it has none yet). */
+export function addAnalysisRows(piece: string, rows: Omit<AnalysisRow, "id">[]) {
+  update((s) => {
+    if (s.analysis[piece]?.length) return;
+    const t = Date.now();
+    s.analysis[piece] = rows.map((r, i) => ({ id: t + i, ...r }));
   });
 }
 
