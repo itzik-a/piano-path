@@ -7,6 +7,7 @@ import { usePref } from "../lib/prefs";
 import { useAppState, type AnalysisRow } from "../state/store";
 import { addAnalysisRow, addAnalysisRows, deleteAnalysisRow, restoreAnalysisRow, setAnalysisRow } from "../state/actions";
 import { planFor } from "../data/lessons";
+import { useAskContext } from "../lib/ask";
 
 interface Piece { id: string; t: string; q?: string; group: string }
 const PIECES: Piece[] = [
@@ -28,6 +29,17 @@ export function Analysis() {
     const t = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(t);
   }, [undo]);
+
+  const plan = planFor(id);
+  useAskContext([
+    `Drill: analysis notes. My own harmonic analysis of a piece, section by section (bars, key, Roman numerals, a note), done from the score.`,
+    `Piece: ${piece.t}.`,
+    rows.length
+      ? `My sections so far:\n${rows.map((r) => `- bars ${r.bars || "?"}, ${r.key || "key ?"}: ${r.harm || "(no numerals yet)"}${r.note ? ` · note: ${r.note}` : ""}${r.id === focus ? " [editing now]" : ""}`).join("\n")}`
+      : "No sections written yet.",
+    plan ? `The app's lesson plan for this piece lists these sections (from the score I learn from; bar numbers as printed):\n${plan.sections.map((x) => `- bars ${x.bars}, ${x.name}, ${x.key}: ${x.harm}${x.note ? ` · ${x.note}` : ""}`).join("\n")}` : "",
+    "I can't share the score itself; ask me what's in a bar if you need it.",
+  ].filter(Boolean).join("\n"));
 
   const done = Object.keys(state.analysis).filter((k) => state.analysis[k].length);
   return (

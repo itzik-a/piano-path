@@ -4,6 +4,8 @@ import { TOKEN_URL, connect, disconnect, syncNow, useSyncStatus } from "../state
 import { IconExternal } from "./Icons";
 import { StylePicker, ThemePicker } from "./ThemePicker";
 import { backdropClose } from "../lib/backdrop";
+import { ClaudeSettings } from "./AskClaude";
+import { useClaudePrefs } from "../lib/ask";
 
 function ago(t?: number) {
   if (!t) return "not yet";
@@ -49,6 +51,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
   }
 
   const connected = s.kind !== "off";
+  const claude = useClaudePrefs();
 
   return (
     <dialog ref={ref} className="sheet" onClose={onClose} {...backdropClose(ref)}>
@@ -128,6 +131,12 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
           <ThemePicker />
           <StylePicker />
           <p className="muted small">System follows this device's light or dark setting. Bear is Bear's cool greys, keeping the accent. Each device keeps its own choice.</p>
+        </div>
+        <div className="theme-block">
+          <h3>Claude</h3>
+          {claude.key
+            ? <ClaudeSettings />
+            : <p className="muted small">Ask Claude about an exercise from any Study drill (the Ask button). The first time, it asks for your Claude API key.</p>}
         </div>
       </div>
     </dialog>

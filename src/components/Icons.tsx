@@ -56,3 +56,9 @@ export const IconMetronome = (p: P) => (
 export const IconReset = (p: P) => (
   <svg {...base(p)}><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4.5h4.5" /></svg>
 );
+export const IconAsk = (p: P) => (
+  <svg {...base(p)}><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z" /><path d="M10 9.6a2.1 2.1 0 1 1 3 1.9c-.6.3-1 .8-1 1.4v.4M12 15.6v.1" /></svg>
+);
+export const IconSend = (p: P) => (
+  <svg {...base(p)}><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+);

@@ -529,6 +529,49 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .form-error { color: var(--danger); font-size: .86rem; }
 code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 
+/* ---------- Ask Claude (Study drills) ---------- */
+.ask-fab {
+  position: fixed; z-index: 9;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 18px 0 14px;
+  border: 1px solid var(--glass-line); border-radius: 999px;
+  background: var(--glass); color: var(--accent); font-weight: 650;
+  -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--shadow-lg); transition: transform .12s;
+}
+.ask-fab:active { transform: scale(.95); }
+.ask-sheet { max-width: 640px; }
+.ask-sheet .sheet-body { gap: 12px; }
+.ask-sheet .card-head { align-items: flex-start; flex-wrap: nowrap; }
+.ask-head-actions { display: flex; gap: 6px; flex: none; }
+.ask-thread { display: grid; gap: 10px; }
+.ask-q {
+  justify-self: end; max-width: 85%; padding: 9px 13px; border-radius: 16px 16px 4px 16px;
+  background: var(--accent-soft); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ask-a { display: grid; gap: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.ask-a ul, .ask-a ol { display: grid; gap: 4px; padding-left: 1.3em; }
+.ask-a ul { list-style: disc; }
+.ask-a ol { list-style: decimal; }
+.ask-suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-chip {
+  min-height: 40px; padding: 8px 14px; border: 0; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink); font-size: .9rem; font-weight: 500;
+}
+.ask-chip:disabled { opacity: .5; }
+.ask-form { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 0; background: var(--surface); padding-top: 4px; }
+.ask-form textarea { min-height: 44px; max-height: 30dvh; resize: none; field-sizing: content; }
+.btn.icon-only { width: 44px; min-width: 44px; padding: 0; flex: none; }
+.ask-ctx summary { cursor: pointer; min-height: 32px; line-height: 32px; }
+.ask-ctx pre {
+  margin-top: 6px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2);
+  font: .78rem/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40dvh; overflow: auto;
+}
+.link-btn { justify-self: start; border: 0; background: none; padding: 0; min-height: 36px; text-decoration: underline; text-underline-offset: 3px; }
+.ask-settings { display: grid; gap: 8px; }
+.ask-settings .btn { justify-self: start; }
+
 /* ---------- Tablet / desktop ---------- */
 @media (min-width: 768px) {
   body { padding-bottom: 120px; }
@@ -544,6 +587,7 @@ code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--
   .key-picker { margin: 0 -22px; padding: 2px 22px 4px; flex-wrap: wrap; overflow: visible; }
   .display { font-size: 2rem; }
   .metro { left: 24px; bottom: 24px; }
+  .ask-fab { right: 24px; bottom: 24px; }
   .sheet { margin: auto; border-radius: 24px; }
   .sheet-grip { display: none; }
   .sheet-body { padding: 20px 24px 24px; }

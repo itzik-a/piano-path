@@ -11,6 +11,8 @@ import { chooseItem, weakItems } from "../lib/study";
 import { recordAnswer } from "../state/actions";
 import { getState, useAppState } from "../state/store";
 import { KeyPicker, pick } from "./common";
+import { useAskContext } from "../lib/ask";
+import type { CadenceStep } from "../lib/chords";
 
 type ModePick = ChordMode | "both";
 const MODES: ModePick[] = ["major", "minor", "both"];
@@ -20,6 +22,8 @@ const SEVENTH_FIG = ["⁷", "⁶₅", "⁴₃", "⁴₂"];
 const withFig = (numeral: string, inv: number) => numeral.replace("7", SEVENTH_FIG[inv]);
 const slash = (c: Chord, inv: number) => (inv ? `${c.name}/${invert(c.notes, inv)[0]}` : c.name);
 const randMode = (m: ModePick): ChordMode => (m === "both" ? pick<ChordMode>(["major", "minor"]) : m);
+/** "bass D · right hand F A C (bottom to top)", for Ask Claude */
+const voicing = (st: CadenceStep) => `bass ${st.bass}, right hand ${st.rh.join(" ")}`;
 
 /** Show answer, then Got it / Missed. */
 function Reveal({ open, onOpen, onMark, children }: { open: boolean; onOpen: () => void; onMark: (ok: boolean) => void; children: ReactNode }) {
@@ -115,6 +119,12 @@ function Dim7Cards({ withSig }: { withSig: boolean }) {
   const cols: StaffColumn[] = open
     ? placed.map((notes, j) => ({ notes, below: steps[j].numeral, above: j ? i.name : slash(d7, inv) }))
     : [{ notes: placed[0] }];
+  useAskContext([
+    `Drill: diminished 7ths. Name the chord and where it resolves, then mark yourself.`,
+    `Shown on a grand staff${withSig ? ` with the key signature of ${keyName(k, "minor")}` : " with no key signature (the spelling gives the key away)"}: one diminished 7th chord, ${voicing(steps[0])}.`,
+    `Correct answer: ${d7.name} (notes from the root ${d7.notes.join(" ")}), vii°⁷ of ${keyName(k, "minor")}, here as ${steps[0].numeral}; it resolves to ${i.name}: ${steps[0].numeral} → ${steps[1].numeral} (${voicing(steps[1])}).`,
+    open ? "The answer is revealed (the resolution chord is shown too)." : "The answer is not revealed yet.",
+  ].join("\n"));
   const mark = (ok: boolean) => {
     recordAnswer(id, ok);
     setScore(([n, r]) => [n + 1, r + (ok ? 1 : 0)]);
@@ -183,6 +193,13 @@ function SecCards({ k, mode, kind }: { k: string; mode: ModePick; kind: SecKind 
   const placed = cadenceOnStaff(steps, triads[0].notes[0], sig);
   const names = [triads[0].name, slash(sec, inv), triads[target].name];
   const cols: StaffColumn[] = placed.map((notes, j) => ({ notes, below: steps[j].numeral, above: names[j], hidden: j > 0 && !open }));
+  useAskContext([
+    `Drill: secondary dominants. The tonic, then a secondary chord, then the chord it points to. Name the 2nd and 3rd chords.`,
+    `Key: ${keyName(key, md)}. Shown on a grand staff, left to right:`,
+    ...steps.map((st, j) => `${j + 1}. ${voicing(st)}${j === 0 ? ` = ${st.numeral} (${names[0]})` : open ? ` = ${st.numeral} (${names[j]})` : " [name hidden]"}`),
+    `Correct answer: ${steps[1].numeral} (${names[1]}, the ${kd === "V" ? "dominant 7th" : "leading-note diminished 7th"} of ${names[2]}) → ${steps[2].numeral} (${names[2]}).`,
+    open ? "The answer is revealed." : "The answer is not revealed yet.",
+  ].join("\n"));
   const mark = (ok: boolean) => {
     recordAnswer(id, ok);
     setScore(([n, r]) => [n + 1, r + (ok ? 1 : 0)]);
@@ -265,6 +282,14 @@ function CadCards({ k, mode }: { k: string; mode: ModePick }) {
     recordAnswer(`cad:${card.type}`, first);
     setScore(([n, r]) => [n + 1, r + (first ? 1 : 0)]);
   };
+  useAskContext([
+    `Drill: cadence types. Three chords end a phrase; name the cadence: authentic, plagal, half or deceptive.`,
+    `Key: ${keyName(card.key, card.m)}. Shown on a grand staff, left to right: ${card.steps.map((st, j) => `${j + 1}. ${voicing(st)}`).join("; ")}.`,
+    `Numerals (hidden until answered): ${card.steps.map((st) => st.numeral).join(" → ")}.`,
+    `Correct answer: ${card.type} (${CAD_TEXT[card.type]})`,
+    wrong.length ? `Wrong tries so far: ${wrong.join(", ")}.` : "",
+    done ? "Answered: yes (the answer and numerals are revealed)." : "Answered: not yet.",
+  ].filter(Boolean).join("\n"));
   const sig = keySignature(card.key);
   const placed = cadenceOnStaff(card.steps, card.tonic, sig);
   const cols: StaffColumn[] = placed.map((notes, j) => ({ notes, below: card.steps[j].numeral, hidden: !done }));

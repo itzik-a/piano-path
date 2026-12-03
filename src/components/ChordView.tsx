@@ -8,6 +8,7 @@ import { Seg } from "./ui";
 import { Staff } from "./Staff";
 import { usePref } from "../lib/prefs";
 import { cadenceOnStaff, chordsOnStaff, keySignature, type Clef } from "../lib/notation";
+import { useAskContext } from "../lib/ask";
 
 type Kind = "Triads" | "7ths" | "Cadences";
 const KINDS: Kind[] = ["Triads", "7ths", "Cadences"];
@@ -107,6 +108,12 @@ function Grid({ k, mode, sevenths, inv, clef, quiz }: { k: string; mode: ChordMo
   const f = (sevenths ? SEVENTH_FINGERS : TRIAD_FINGERS)[inv];
   const voices = chords[0].notes.length;
   const q = useQuiz(chords.length, true);
+  const keyName = mode === "major" ? `${pretty(k)} major` : `${KEYS.find((o) => o.k === k)!.m} minor`;
+  useAskContext(quiz && clef ? [
+    `Drill: chords in a key. The seven ${sevenths ? "7th chords" : "triads"} of ${keyName} in ${INVERSIONS[inv].toLowerCase()} position, shuffled, on the ${clef} staff. Name each one, then tap it to check.`,
+    `Left to right (notes bottom to top; name and numeral are the answer):`,
+    ...q.order.map((i, col) => `${col + 1}. ${invert(chords[i].notes, inv).join(" ")} = ${chords[i].numeral} (${chords[i].name})${q.shown.has(i) ? " [revealed]" : " [hidden]"}`),
+  ].join("\n") : "");
   if (clef) {
     const sig = keySignature(k);
     const placed = chordsOnStaff(chords, inv, sig, clef);
@@ -147,6 +154,10 @@ function Cadences({ k, mode, start, staff, quiz }: { k: string; mode: ChordMode;
   const at = list.map((_, c) => list.slice(0, c).reduce((a, x) => a + x.steps.length, 0));
   const total = list.reduce((a, x) => a + x.steps.length, 0);
   const q = useQuiz(total, false);
+  useAskContext(quiz ? [
+    `Drill: chords in a key, cadences in ${mode === "major" ? `${pretty(k)} major` : `${KEYS.find((o) => o.k === k)!.m} minor`}, right hand in close position over the bass, on a grand staff. Name each chord, then tap it to check.`,
+    ...list.map((cad, c) => `Cadence ${c + 1} (${cad.name}): ${cad.steps.map((st, j) => `bass ${st.bass}, right hand ${st.rh.join(" ")} = ${st.numeral}${q.shown.has(at[c] + j) ? " [revealed]" : " [hidden]"}`).join("; ")}.`),
+  ].join("\n") : "");
   return (
     <div className="cadences">
       {list.map((cad, c) => (

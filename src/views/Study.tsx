@@ -1,5 +1,5 @@
 /* Study: reading and harmony drills, opened when you want them (no Today block, nothing logged).
-   "#study" lists the drills; "#study/<id>" opens one. */
+   "#study" lists the drills; "#study/<id>" opens one, with an Ask Claude button for the exercise on screen. */
 import type { ReactNode } from "react";
 import { IconBack } from "../components/Icons";
 import { KeySigDrill } from "../study/KeySigs";
@@ -8,6 +8,7 @@ import { ChordCards } from "../study/ChordCards";
 import { Reading } from "../study/Reading";
 import { CadenceDrill, Dim7Drill, SecondaryDrill } from "../study/Harmony";
 import { Analysis } from "../study/Analysis";
+import { AskButton } from "../components/AskClaude";
 import { useAppState } from "../state/store";
 import { todayCount, weakItems } from "../lib/study";
 
@@ -42,6 +43,7 @@ export function Study({ sub }: { sub: string }) {
           <h1 className="display">{drill.title}</h1>
         </header>
         {drill.view()}
+        <AskButton drill={drill.id} title={drill.title} />
       </>
     );
   }

@@ -9,6 +9,7 @@ import { usePref } from "../lib/prefs";
 import { keySignature, type Clef } from "../lib/notation";
 import { recordAnswer } from "../state/actions";
 import { pick, secs, shuffle } from "./common";
+import { useAskContext } from "../lib/ask";
 
 type Ask = "name" | "find";
 type ClefPick = Clef | "both";
@@ -85,6 +86,20 @@ function Round({ ask, clef }: { ask: Ask; clef: ClefPick }) {
     setResults([...results, { k: card.k, minor: card.minor, ms, first }]);
     if (!first) setCards([...cards, { ...card, minor: !card.minor, retry: true }]);
   };
+
+  useAskContext(!card
+    ? [`Drill: key signatures (${ASK_LABEL[ask].toLowerCase()}), a round of the 12 signatures just finished.`,
+      ...results.map((r) => `${keyName(r.k, r.minor)} (${sigText(r.k)}): ${r.first ? "right first time" : "missed first"}, ${secs(r.ms)}`),
+      `Goal: under 2 s each.`].join("\n")
+    : [
+      `Drill: key signatures, timed (goal under 2 s), ${card.retry ? "a missed key asked again" : `card ${i + 1} of 12`}.`,
+      ask === "name"
+        ? `Shown: a key signature on the ${card.clef} staff (${sigText(card.k)}). Task: name the key; the buttons list the 12 major keys with their relative minors.`
+        : `Shown: the key ${keyName(card.k, card.minor)}. Task: pick its signature (0, 1♯–6♯, 1♭–5♭).`,
+      `Correct answer: ${ask === "name" ? both(card.k) : sigText(card.k)}.`,
+      wrong.length ? `Wrong tries so far: ${wrong.map((w) => (ask === "name" ? both(w) : w)).join(", ")}.` : "",
+      answered !== null ? `Answered: yes, right after ${secs(answered)} (the answer is revealed).` : "Answered: not yet (the answer is not revealed).",
+    ].filter(Boolean).join("\n"));
 
   if (!card) {
     const first = results.filter((r) => r.first).length;

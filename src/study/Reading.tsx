@@ -7,6 +7,7 @@ import { usePref } from "../lib/prefs";
 import type { ChordMode } from "../lib/chords";
 import { makePassage, toAbc, type Level, type Meter, type Passage } from "../lib/passage";
 import { KeyPicker, pick } from "./common";
+import { useAskContext } from "../lib/ask";
 
 type ModePick = ChordMode | "both";
 const MODES: ModePick[] = ["major", "minor", "both"];
@@ -75,6 +76,15 @@ function Piece({ k, mode, level, meter }: { k: string; mode: ModePick; level: Le
     }).catch(() => setFailed(true));
     return () => { live = false; };
   }, [p, shown, width]);
+
+  useAskContext([
+    `Drill: reading passages. A generated 8-bar piece for two hands, level ${p.level} of 4 (${LEVEL_TEXT[p.level]}). Read it through, then name each bar's chord.`,
+    `Key: ${p.keyName}, time ${p.meter}. One chord per bar: a 4-bar phrase ending on V, then one ending V–I.`,
+    `The score in ABC notation (right hand V:1, left hand V:2):`,
+    toAbc(p, 4, () => false),
+    `Chord in each bar (the answers): ${p.chords.map((c, b) => `bar ${b + 1} ${c.numeral} (${c.name})${shown.has(b) ? "" : " [hidden]"}`).join("; ")}.`,
+    shown.size ? `Revealed so far: bars ${[...shown].sort((a, b) => a - b).map((b) => b + 1).join(", ")}.` : "No bar's chord is revealed yet.",
+  ].join("\n"));
 
   const toggle = (b: number) => setShown((s) => { const t = new Set(s); if (t.has(b)) t.delete(b); else t.add(b); return t; });
   const all = shown.size === 8;

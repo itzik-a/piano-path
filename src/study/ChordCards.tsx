@@ -12,6 +12,7 @@ import { chooseItem, todayCount, weakItems } from "../lib/study";
 import { recordAnswer } from "../state/actions";
 import { getState, useAppState } from "../state/store";
 import { KeyPicker, pick } from "./common";
+import { useAskContext } from "../lib/ask";
 
 type ModePick = ChordMode | "both";
 type TypePick = "triads" | "7ths" | "both";
@@ -91,6 +92,18 @@ function Cards({ set }: { set: Settings }) {
     placed = placeChord(notes, sig, card.layout);
   }
 
+  const inversion = ["root position", "1st inversion", "2nd inversion", "3rd inversion"][c.inv];
+  useAskContext([
+    `Drill: chord flashcards. Name the chord with its Roman numeral and figures, then mark yourself.`,
+    `Key: ${keyName}${c.sevenths ? ", a 7th chord" : ", a triad"}.`,
+    card.layout === "hands"
+      ? `Shown on a grand staff: left hand (bass clef) plays ${notes[0]}; right hand (treble clef) plays ${invert(chord.notes, card.rhInv).join(" ")} (bottom to top, close position).`
+      : `Shown on the ${card.layout} staff, bottom to top: ${notes.join(" ")}.`,
+    `Correct answer: ${figured(chord, c.inv)} (${slashName(chord, c.inv)}), the ${chord.numeral} chord in ${inversion}; chord notes from the root: ${chord.notes.join(" ")}.`,
+    open ? "The answer is revealed." : "The answer is not revealed yet.",
+    score[0] ? `This session: ${score[1]} of ${score[0]} right.` : "",
+  ].filter(Boolean).join("\n"));
+
   const mark = (ok: boolean) => {
     recordAnswer(card.id, ok);
     setScore(([n, r]) => [n + 1, r + (ok ? 1 : 0)]);
@@ -113,7 +126,7 @@ function Cards({ set }: { set: Settings }) {
         {open ? (
           <>
             <p className="drill-answer"><b>{figured(chord, c.inv)}</b> <span>{slashName(chord, c.inv)}</span></p>
-            <p className="muted small">{notes.join(" ")} · {["root position", "1st inversion", "2nd inversion", "3rd inversion"][c.inv]}</p>
+            <p className="muted small">{notes.join(" ")} · {inversion}</p>
             <div className="mark">
               <button type="button" className="btn ghost" onClick={() => mark(false)}>Missed</button>
               <button type="button" className="btn primary" onClick={() => mark(true)}>Got it</button>
