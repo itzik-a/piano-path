@@ -167,7 +167,7 @@ let running = false;
 /** when the gist was last read or written; the quick push needs a copy read since the app came to the front */
 let lastContact = 0;
 let shownAt = Date.now();
-/** keepalive bodies are limited to 64 KB in all */
+/** keepalive bodies are limited to 64 KB in all; a bigger one goes as a plain request */
 const KEEPALIVE_MAX = 60_000;
 
 /** Run one sync after any sync already in progress. */
@@ -241,13 +241,12 @@ function quickPush(): boolean {
   const text = serialize(merged);
   if (text === lastRead.text) { dirty = false; setStatus({ kind: "ok", text: "Synced" }); return true; }
   const body = JSON.stringify({ files: { [FILE]: { content: text } } });
-  if (body.length > KEEPALIVE_MAX) return false;
   const gistId = cfg.gistId;
   const init: RequestInit = {
     method: "PATCH",
     body,
     cache: "no-store",
-    keepalive: true,
+    keepalive: body.length <= KEEPALIVE_MAX,
     headers: {
       Authorization: `Bearer ${cfg.token}`,
       Accept: "application/vnd.github+json",
@@ -263,7 +262,10 @@ function quickPush(): boolean {
   chain = chain.then(async () => {
     try {
       let res: Response;
-      try { res = await fetch(`${API}/gists/${gistId}`, init); } catch { res = await fetch(`${API}/gists/${gistId}`, { ...init, keepalive: false }); }
+      try { res = await fetch(`${API}/gists/${gistId}`, init); } catch (e) {
+        if (!init.keepalive) throw e;
+        res = await fetch(`${API}/gists/${gistId}`, { ...init, keepalive: false }); // a browser that won't keepalive this
+      }
       if (!res.ok) throw new HttpError(res.status, `GitHub ${res.status}`);
       const etag = res.headers.get("etag");
       lastRead = etag ? { gistId, etag, text } : null;
