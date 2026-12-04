@@ -75,8 +75,9 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
               <p className="small">The token may have expired or been revoked. Disconnect, then connect again with a new token.</p>
             )}
             <p className="muted small">
-              Your progress is saved to a private gist on your GitHub account. It syncs when you open the app, a couple of
-              seconds after each change, and whenever you come back to it.
+              Your progress is saved on this device at once and synced to a private gist on your GitHub account when you
+              leave the app, press ⌘S or Sync now, and at the latest 10 minutes after a change. It reads the gist when you
+              open the app and whenever you come back to it.
             </p>
             <div className="sheet-actions">
               <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow()}>Sync now</button>

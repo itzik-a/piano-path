@@ -5,8 +5,11 @@
    - Each sync: read the gist, merge with local, write back if anything changed.
    - Merge: the practice log is combined from both sides (by `ts`, minus
      deleted entries); everything else comes from whichever copy was edited last.
-   - Runs on start, after a local change (2 s after the first, then at most once a minute while editing), when the app comes back into view,
-     when the network returns, and every 2 minutes while visible. */
+   - When (one person, one device at a time): every change is in localStorage at once (store.ts); it goes to the
+     gist on ⌘S, on Sync now, on leaving (the app hidden or closed, or on the Mac / iPad another app or window taking
+     the focus), and at the latest 10 minutes after the first unsynced change. The gist is read on start, when the app
+     comes back to the front and when the network returns. Leaving with a change sends it as one PATCH with
+     `keepalive` (`quickPush`), which the browser finishes even when iOS suspends the app. */
 import { useSyncExternalStore } from "react";
 import { getState, normalize, onLocalChange, replaceState, type AppState, type LogEntry } from "./store";
 
@@ -155,14 +158,28 @@ export function merge(a: AppState, b: AppState): AppState {
 let chain: Promise<void> = Promise.resolve();
 let dirty = false;
 let debounce: ReturnType<typeof setTimeout> | undefined;
-/** Writes to the gist are batched: at most one per PUSH_GAP_MS while editing (leaving the app or "Sync now" sends right away). */
-const PUSH_GAP_MS = 60_000;
-let lastPush = 0;
+let firstChange = 0;
+/** At the latest this long after the first unsynced change, it goes out anyway (iOS may close the app before the
+    push on leaving lands; then the change would wait for the next time the app opens). */
+const SAFETY_MS = 10 * 60_000;
+/** a sync or quick push in flight */
+let running = false;
+/** when the gist was last read or written; the quick push needs a copy read since the app came to the front */
+let lastContact = 0;
+let shownAt = Date.now();
+/** keepalive bodies are limited to 64 KB in all */
+const KEEPALIVE_MAX = 60_000;
 
 /** Run one sync after any sync already in progress. */
 export function syncNow(): Promise<void> {
+  clearTimeout(debounce);
   chain = chain.then(doSync, doSync);
   return chain;
+}
+
+/** Send what's unsynced now (⌘S, leaving on the Mac / iPad). */
+export function uploadNow() {
+  if (cfg && dirty) void syncNow();
 }
 
 async function doSync() {
@@ -171,6 +188,8 @@ async function doSync() {
   setStatus({ kind: "busy", text: "Syncing…" });
   const wasDirty = dirty;
   dirty = false;
+  firstChange = 0;
+  running = true;
   try {
     if (!cfg.gistId) { cfg.gistId = await findOrCreateGist(); saveCfg(); }
     let remote: AppState | null;
@@ -186,10 +205,14 @@ async function doSync() {
     const local = getState();
     const merged = remote ? merge(local, remote) : local;
     if (serialize(merged) !== serialize(local)) replaceState(merged);
-    if (!remote || serialize(merged) !== serialize(remote)) { await writeRemote(merged); lastPush = Date.now(); }
-    setStatus({ kind: "ok", text: "Synced", last: Date.now() });
+    if (!remote || serialize(merged) !== serialize(remote)) await writeRemote(merged);
+    lastContact = Date.now();
+    setStatus(dirty ? { kind: "pending", text: PENDING, last: Date.now() } : { kind: "ok", text: "Synced", last: Date.now() });
   } catch (e) {
-    if (wasDirty) dirty = true; // keep the change queued for the next try
+    if (wasDirty) { // keep the change queued: it goes on leaving, ⌘S, or in 10 minutes
+      dirty = true;
+      if (!firstChange) { firstChange = Date.now(); schedule(SAFETY_MS); }
+    }
     if (e instanceof HttpError && e.status === 401) {
       setStatus({ kind: "error", text: "Sync token rejected" });
     } else if (e instanceof HttpError && (e.status === 403 || e.status === 429)) {
@@ -199,7 +222,67 @@ async function doSync() {
     } else {
       setStatus({ kind: "offline", text: "Can't reach GitHub · saved here" });
     }
+  } finally {
+    running = false;
   }
+}
+
+const PENDING = "Saved here · syncs when you leave";
+
+/** Leaving with a change: merge it with the gist as last read and write that in one PATCH with `keepalive`, which
+    the browser finishes even if the app is suspended (a whole sync is a read, then a write). Only when the gist was
+    read or written since the app came to the front, so another device's changes since are already in. Returns
+    false when it doesn't apply (then a normal sync is started). */
+function quickPush(): boolean {
+  if (!cfg?.gistId || running || !lastRead || lastRead.gistId !== cfg.gistId || lastContact < shownAt) return false;
+  let remote: AppState;
+  try { remote = normalize(JSON.parse(lastRead.text)); } catch { return false; }
+  const merged = merge(getState(), remote);
+  const text = serialize(merged);
+  if (text === lastRead.text) { dirty = false; setStatus({ kind: "ok", text: "Synced" }); return true; }
+  const body = JSON.stringify({ files: { [FILE]: { content: text } } });
+  if (body.length > KEEPALIVE_MAX) return false;
+  const gistId = cfg.gistId;
+  const init: RequestInit = {
+    method: "PATCH",
+    body,
+    cache: "no-store",
+    keepalive: true,
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+    },
+  };
+  clearTimeout(debounce);
+  firstChange = 0;
+  dirty = false;
+  running = true;
+  setStatus({ kind: "busy", text: "Syncing…" });
+  chain = chain.then(async () => {
+    try {
+      let res: Response;
+      try { res = await fetch(`${API}/gists/${gistId}`, init); } catch { res = await fetch(`${API}/gists/${gistId}`, { ...init, keepalive: false }); }
+      if (!res.ok) throw new HttpError(res.status, `GitHub ${res.status}`);
+      const etag = res.headers.get("etag");
+      lastRead = etag ? { gistId, etag, text } : null;
+      lastContact = Date.now();
+      setStatus(dirty ? { kind: "pending", text: PENDING, last: Date.now() } : { kind: "ok", text: "Synced", last: Date.now() });
+    } catch {
+      dirty = true; // the next sync sends it (merging finds it if it landed after all)
+      setStatus({ kind: "pending", text: PENDING });
+    } finally {
+      running = false;
+    }
+  });
+  return true;
+}
+
+/** The app is going away (hidden, closed): send what's unsynced, the quick way when it can. */
+function leave() {
+  if (!cfg || !dirty) return;
+  if (!quickPush()) void syncNow();
 }
 
 function schedule(ms: number) {
@@ -215,23 +298,34 @@ export function startSync() {
   onLocalChange(() => {
     if (!cfg) return;
     dirty = true;
-    // First change syncs after 2 s; while editing, at most one write a minute (each write counts toward GitHub's limit).
-    setStatus({ kind: "pending", text: "Saved here · syncing soon" });
-    schedule(Math.max(2000, lastPush + PUSH_GAP_MS - Date.now()));
+    if (status.kind !== "busy") setStatus({ kind: "pending", text: PENDING });
+    // goes out on leaving or ⌘S; at the latest 10 minutes after the first change
+    if (!firstChange) { firstChange = Date.now(); schedule(SAFETY_MS); }
   });
 
   document.addEventListener("visibilitychange", () => {
     if (!cfg) return;
-    if (document.visibilityState === "hidden") {
-      if (dirty) { clearTimeout(debounce); void syncNow(); }
-    } else if (dirty || !status.last || Date.now() - status.last > 10_000) {
-      void syncNow();
+    if (document.visibilityState === "hidden") leave();
+    else {
+      shownAt = Date.now();
+      if (dirty || !status.last || Date.now() - status.last > 10_000) void syncNow();
     }
   });
+  window.addEventListener("pagehide", leave);
+  // the Mac or iPad: another app or window took the focus while the page stays visible. A moment later, so that on
+  // the iPhone, where going to the background blurs first, the hidden page's quick push goes instead.
+  let blurTimer: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("blur", () => {
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(() => { if (document.visibilityState === "visible" && !document.hasFocus()) uploadNow(); }, 400);
+  });
+  // ⌘S anywhere: everything is saved here already; send it to the gist
+  window.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
+    e.preventDefault();
+    if (cfg) void syncNow();
+  }, true);
   window.addEventListener("online", () => { if (cfg) void syncNow(); });
-  setInterval(() => {
-    if (cfg && document.visibilityState === "visible" && status.kind !== "busy") void syncNow();
-  }, 120_000);
 
   if (cfg) void syncNow();
 }
@@ -252,5 +346,6 @@ export function disconnect() {
   saveCfg();
   clearTimeout(debounce);
   dirty = false;
+  firstChange = 0;
   setStatus({ kind: "off", text: "On this device", last: undefined });
 }
