@@ -1,21 +1,49 @@
 /* Web Audio helpers. iOS only allows audio after a user tap, so every entry
    point that may play sound calls ensureCtx() from inside a tap handler.
    iOS also mutes web audio when the phone is on Silent, unless the page asks
-   for a "playback" audio session (Safari 16.4+), as a music app would. */
+   for a "playback" audio session (Safari 16.4+), as a music app would.
+
+   After the app has been in the background (app switch, lock screen, a call), iOS can
+   leave an AudioContext that says "running", whose clock moves, and that is silent; or
+   one stuck "interrupted" / "suspended" whose resume() never settles. Neither can be
+   detected reliably, so a context is used only until the page is next hidden: the next
+   tap closes it and makes a fresh one (cheap), which iOS lets play. */
 
 let ctx: AudioContext | null = null;
+let stale = false;
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") stale = true; });
+  window.addEventListener("pagehide", () => { stale = true; });
+}
+
+/** Have the next ensureCtx() replace the context (its sound was lost). */
+export function dropCtx() { stale = true; }
 
 export function ensureCtx(): AudioContext | null {
   try {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return null;
+    const state = ctx?.state as string | undefined;
+    if (ctx && (stale || state === "interrupted" || state === "closed")) {
+      void ctx.close().catch(() => {});
+      ctx = null;
+    }
+    stale = false;
     if (!ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
+      // asked again for each new context: iOS may have reset the session while the app was away
       const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
       if (session) session.type = "playback";
       ctx = new AC();
+      noise = longNoise = null;
     }
     // "suspended" before the first tap; "interrupted" on iOS after a call or Siri.
-    if (ctx.state !== "running") void ctx.resume();
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
+    // A silent sample started inside the tap wakes iOS's audio output for this context.
+    const b = ctx.createBufferSource();
+    b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    b.connect(ctx.destination);
+    b.start(0);
   } catch {
     return null;
   }

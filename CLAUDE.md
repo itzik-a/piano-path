@@ -53,6 +53,7 @@ Vite + React 19 + TypeScript. Node 22 (`.nvmrc`). On this Mac `npm start` runs `
 - Design mobile-first (iPhone width ~390px), with tap targets of at least 40px, and check the iPad width too. Below 768px there is a bottom tab bar (five tabs); above it, a top segmented nav.
 - Colours come only from the CSS tokens in `:root`, and both light and dark themes must stay readable.
 - Audio (metronome) starts only from a user tap (iOS requirement). While it plays, the screen is kept on (`useWakeLock` in `src/lib/wakelock.ts`): a locked iPhone throttles the clicks.
+- iOS can leave an AudioContext silent after the app was in the background (state "running", clock moving, no sound) or stuck suspended. So `ensureCtx()` closes the context and makes a new one on the first tap after the page was hidden (`stale`), and plays a silent sample in the tap; the metronome stops when the page is hidden, and a watchdog stops it (and calls `dropCtx()`) if the audio clock doesn't move for 1.5 s, so it never shows Playing while silent.
 - Run `npm run build` after edits; it must pass with no type errors.
 
 ## Deploy

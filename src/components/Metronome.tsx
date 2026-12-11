@@ -1,7 +1,7 @@
 /* Floating metronome (keeps the screen on while playing): a round bubble at the bottom left (tempo, pulses on each beat while playing)
    that opens a panel with play, tempo controls, beats per bar, tap tempo and the sound (woodblock, beep, wind-up). */
 import { useEffect, useRef, useState } from "react";
-import { METRO_SOUNDS, ensureCtx, metroTick, type MetroSound } from "../lib/audio";
+import { METRO_SOUNDS, dropCtx, ensureCtx, metroTick, type MetroSound } from "../lib/audio";
 import { useWakeLock } from "../lib/wakelock";
 import { IconMetronome, IconMinus, IconPause, IconPlay, IconPlus } from "./Icons";
 import { Seg } from "./ui";
@@ -43,6 +43,16 @@ export function Metronome() {
   useEffect(() => { localStorage.setItem(PREFS, JSON.stringify({ bpm, beats, sound })); }, [bpm, beats, sound]);
   useEffect(() => () => clearInterval(r.current.iv), []);
 
+  // Leaving the app stops it: iOS silences web audio in the background and may keep it silent
+  // on return while the clock still runs, so it would look like it's playing. Play starts it afresh.
+  useEffect(() => {
+    if (!on) return;
+    const vis = () => { if (document.visibilityState === "hidden") stop(); };
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("pagehide", stop);
+    return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", stop); };
+  }, [on]);
+
   // Close the panel on a tap outside it or on Escape (the metronome keeps playing).
   useEffect(() => {
     if (!open) return;
@@ -66,19 +76,28 @@ export function Metronome() {
     metroTick(c, t + 0.45, false, v);
   };
 
+  function stop() {
+    clearInterval(r.current.iv);
+    setOn(false);
+    setBeat(-1);
+  }
+
   function toggle() {
     const s = r.current;
-    if (on) {
-      clearInterval(s.iv);
-      setOn(false);
-      setBeat(-1);
-      return;
-    }
+    if (on) { stop(); return; }
     const c = ensureCtx();
     if (!c) { setNoAudio(true); return; }
     s.beat = 0;
     s.next = c.currentTime + 0.06;
+    let lastT = c.currentTime, lastMove = performance.now();
     const schedule = () => {
+      // Watchdog: if the audio clock hasn't moved for 1.5 s, iOS never let this context play
+      // (stuck suspended or interrupted). Stop, so the button shows Play, and make a new context next time.
+      const now = performance.now();
+      if (c.currentTime !== lastT) { lastT = c.currentTime; lastMove = now; }
+      else if (now - lastMove > 1500) { dropCtx(); stop(); return; }
+      // After a stall (a busy or throttled page), carry on from now instead of firing the missed beats at once.
+      if (s.next < c.currentTime) s.next = c.currentTime + 0.05;
       while (s.next < c.currentTime + 0.12) {
         const b = s.beat, when = s.next;
         metroTick(c, when, b === 0 && s.beats > 1, s.sound);
